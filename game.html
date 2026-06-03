@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>🌸 Cute Pac-Man: Pastel Pink & Pistachio Quest 🌿</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: linear-gradient(145deg, #2f3e2e 0%, #1e2a1c 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Quicksand', system-ui, 'Poppins', sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+
+        /* game card container */
+        .game-container {
+            background: #3c5a3b;  /* deep pistachio base */
+            padding: 20px 20px 24px;
+            border-radius: 72px 72px 64px 64px;
+            box-shadow: 0 20px 35px rgba(0, 0, 0, 0.4), inset 0 1px 4px rgba(255, 255, 200, 0.2);
+        }
+
+        /* canvas responsive */
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border-radius: 28px;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+            cursor: pointer;
+            width: 100%;
+            height: auto;
+            background-color: #ffdfe6; /* base pastel fallback */
+        }
+
+        /* info panel: pastel + pistachio fusion */
+        .info-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 20px;
+            padding: 12px 24px;
+            background: #fbc4d2;  /* soft pastel pink */
+            border-radius: 60px;
+            box-shadow: inset 0 1px 3px #ffeef4, 0 8px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        .score-box {
+            background: #2f4230;
+            padding: 8px 20px;
+            border-radius: 48px;
+            color: #ffdfe6;
+            font-weight: bold;
+            font-size: 1.6rem;
+            letter-spacing: 1px;
+            font-family: monospace;
+            text-shadow: 0 2px 2px #1a2a1a;
+            backdrop-filter: blur(2px);
+        }
+
+        .score-box span {
+            color: #ffb7c5;
+            font-size: 1rem;
+            margin-right: 8px;
+        }
+
+        .restart-btn {
+            background: #b5cfb0;
+            border: none;
+            font-size: 1.2rem;
+            font-weight: bold;
+            padding: 8px 28px;
+            border-radius: 40px;
+            color: #2c3e2b;
+            font-family: inherit;
+            cursor: pointer;
+            transition: 0.2s ease;
+            box-shadow: 0 5px 0 #6f8f6b;
+            transform: translateY(-2px);
+        }
+
+        .restart-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #6f8f6b;
+        }
+
+        .status {
+            background: #ffecf0;
+            padding: 6px 18px;
+            border-radius: 36px;
+            font-weight: 600;
+            font-size: 1rem;
+            color: #aa6f7e;
+            letter-spacing: 0.5px;
+        }
+
+        @media (max-width: 650px) {
+            .score-box { font-size: 1.2rem; padding: 5px 16px;}
+            .restart-btn { font-size: 1rem; padding: 5px 18px;}
+            .status { font-size: 0.8rem;}
+            .info-panel { padding: 10px 20px;}
+        }
+    </style>
+</head>
+<body>
+<div>
+    <div class="game-container">
+        <canvas id="gameCanvas" width="630" height="630"></canvas>
+        <div class="info-panel">
+            <div class="score-box"><span>🌸 SCORE</span> <span id="scoreValue">0</span></div>
+            <div class="status" id="gameStatusText">✨ nom nom ✨</div>
+            <button class="restart-btn" id="restartButton">🍬 RESTART 🍬</button>
+        </div>
+    </div>
+    <div style="text-align: center; margin-top: 18px; font-size: 13px; color: #d4e2cf; font-weight: 500;">
+        🎮 Arrow keys  |  🌸 pastel pink cuties  |  🍃 dark pistachio maze
+    </div>
+</div>
+
+<script>
+    (function(){
+        // ----------------------------- PASTEL PINK & PISTACHIO MAZE ---------------------------
+        // GRID: 21x21 , cell size = 30px (canvas 630x630)
+        const ROWS = 21;
+        const COLS = 21;
+        const CELL_SIZE = 30;
+
+        // ------------- MAZE DEFINITION (1 = wall, 0 = path with pellet) -----------------
+        // custom design: classic-ish layout with organic cuteness, all borders are walls.
+        // Dark pistachio walls / pastel pink paths & pellets.
+        const wallGrid = Array(ROWS).fill().map(() => Array(COLS).fill(0));
+        
+        // 1) Outer walls
+        for(let i = 0; i < ROWS; i++){
+            wallGrid[i][0] = 1;
+            wallGrid[i][COLS-1] = 1;
+        }
+        for(let j = 0; j < COLS; j++){
+            wallGrid[0][j] = 1;
+            wallGrid[ROWS-1][j] = 1;
+        }
+        
+        // 2) Internal cute obstacles (dark pistachio blocks) → makes maze interesting
+        // horizontal bar row 3
+        for(let j = 3; j <= 17; j++) wallGrid[3][j] = 1;
+        wallGrid[3][9] = 0; wallGrid[3][10] = 0; wallGrid[3][11] = 0;  // passage
+        
+        // vertical bar col 5 from row 5 to 15
+        for(let i = 5; i <= 15; i++) wallGrid[i][5] = 1;
+        wallGrid[9][5] = 0; wallGrid[10][5] = 0; // little gate
+        
+        // vertical bar col 15
+        for(let i = 5; i <= 15; i++) wallGrid[i][15] = 1;
+        wallGrid[9][15] = 0; wallGrid[10][15] = 0;
+        
+        // block around center (ghost room vibe)
+        for(let i = 8; i <= 12; i++){
+            for(let j = 8; j <= 12; j++){
+                if( (i===8 || i===12 || j===8 || j===12) && !(i===8 && (j===9||j===10||j===11)) && !(i===12 && (j===9||j===10||j===11)) )
+                    wallGrid[i][j] = 1;
+            }
+        }
+        // open bottom entrance
+        wallGrid[11][9]=0; wallGrid[11][10]=0; wallGrid[11][11]=0;
+        
+        // scattered cute pillars
+        wallGrid[5][12]=1; wallGrid[6][12]=1; wallGrid[15][7]=1; wallGrid[15][8]=1;
+        wallGrid[2][15]=1; wallGrid[2][16]=1; wallGrid[18][4]=1; wallGrid[18][5]=1;
+        
+        // ensure corners not too blocked: fix extra paths
+        wallGrid[5][5] = 0; wallGrid[15][15] = 0;
+        wallGrid[7][17] = 0; wallGrid[13][3] = 0;
+        
+        // guarantee start area free from walls: pacman start (16, 10) ghost area around (9~11, 9~11)
+        wallGrid[16][10] = 0; wallGrid[16][9] = 0; wallGrid[16][11] = 0;
+        wallGrid[15][10] = 0;
+        
+        // set pellets: all non-wall cells have a pellet initially
+        let pellets = Array(ROWS).fill().map(() => Array(COLS).fill(false));
+        let totalPellets = 0;
+        for(let i=0; i<ROWS; i++){
+            for(let j=0; j<COLS; j++){
+                if(wallGrid[i][j] === 0){
+                    pellets[i][j] = true;
+                    totalPellets++;
+                }
+            }
+        }
+        
+        // ----------------------------- GAME STATE -----------------------------------------
+        let score = 0;
+        let playing = true;
+        let remainingPellets = totalPellets;
+        
+        // Pac-Man
+        let pacman = { row: 16, col: 10, direction: 'LEFT', nextDir: 'LEFT' };
+        
+        // Ghosts: 4 cute pastel ghosts with unique personalities & colours
+        const ghosts = [
+            { row: 9, col: 9, direction: 'RIGHT', color: '#FFB3BA', name: 'pinky' },   // pastel pink
+            { row: 9, col: 11, direction: 'LEFT', color: '#FFC8DD', name: 'blossom' }, // pastel rose
+            { row: 11, col: 9, direction: 'DOWN', color: '#F7C6C2', name: 'cupcake' }, // soft coral pink
+            { row: 11, col: 11, direction: 'UP', color: '#FFD9E6', name: 'cherry' }    // pale pink
+        ];
+        
+        // helper: opposite directions
+        function oppositeDir(dir){
+            if(dir === 'UP') return 'DOWN';
+            if(dir === 'DOWN') return 'UP';
+            if(dir === 'LEFT') return 'RIGHT';
+            return 'LEFT';
+        }
+        
+        // check if cell is walkable (not wall)
+        function isWalkable(row, col){
+            if(row<0 || row>=ROWS || col<0 || col>=COLS) return false;
+            return wallGrid[row][col] === 0;
+        }
+        
+        // move entity to new cell based on direction, if possible
+        function tryMove(entity, dir){
+            let newRow = entity.row, newCol = entity.col;
+            if(dir === 'UP') newRow--;
+            else if(dir === 'DOWN') newRow++;
+            else if(dir === 'LEFT') newCol--;
+            else if(dir === 'RIGHT') newCol++;
+            if(isWalkable(newRow, newCol)){
+                entity.row = newRow;
+                entity.col = newCol;
+                return true;
+            }
+            return false;
+        }
+        
+        // Pac-Man movement & eat pellet
+        function movePacman(){
+            if(!playing) return;
+            // try requested direction first
+            let moved = tryMove(pacman, pacman.nextDir);
+            if(moved){
+                pacman.direction = pacman.nextDir;
+            } else {
+                // else keep current direction
+                moved = tryMove(pacman, pacman.direction);
+            }
+            
+            // eat pellet if present
+            if(pellets[pacman.row][pacman.col]){
+                pellets[pacman.row][pacman.col] = false;
+                score += 10;
+                remainingPellets--;
+                document.getElementById('scoreValue').innerText = score;
+                // win condition
+                if(remainingPellets === 0){
+                    playing = false;
+                    document.getElementById('gameStatusText').innerText = "🎉 YOU WIN! 🎉";
+                    return;
+                }
+            }
+        }
+        
+        // Ghost AI: smart chase (plus tiny randomness for cuteness). each ghost moves toward pacman with slight random flavor.
+        function getBestDirection(ghost, pacmanPos){
+            let possibleDirs = [];
+            // check 4 directions (avoid going back unless necessary)
+            const dirs = ['UP', 'DOWN', 'LEFT', 'RIGHT'];
+            for(let d of dirs){
+                if(d === oppositeDir(ghost.direction)) continue; // avoid reverse
+                let newRow = ghost.row, newCol = ghost.col;
+                if(d === 'UP') newRow--;
+                else if(d === 'DOWN') newRow++;
+                else if(d === 'LEFT') newCol--;
+                else if(d === 'RIGHT') newCol++;
+                if(isWalkable(newRow, newCol)){
+                    possibleDirs.push(d);
+                }
+            }
+            // if no allowed direction except reverse, allow reverse as last resort
+            if(possibleDirs.length === 0){
+                for(let d of dirs){
+                    let newRow = ghost.row, newCol = ghost.col;
+                    if(d === 'UP') newRow--;
+                    else if(d === 'DOWN') newRow++;
+                    else if(d === 'LEFT') newCol--;
+                    else if(d === 'RIGHT') newCol++;
+                    if(isWalkable(newRow, newCol)){
+                        possibleDirs.push(d);
+                    }
+                }
+            }
+            if(possibleDirs.length === 0) return ghost.direction;
+            
+            // compute distance to pacman for each candidate
+            let bestDir = possibleDirs[0];
+            let bestDist = Infinity;
+            for(let d of possibleDirs){
+                let newRow = ghost.row, newCol = ghost.col;
+                if(d === 'UP') newRow--;
+                else if(d === 'DOWN') newRow++;
+                else if(d === 'LEFT') newCol--;
+                else if(d === 'RIGHT') newCol++;
+                const dist = Math.abs(newRow - pacmanPos.row) + Math.abs(newCol - pacmanPos.col);
+                if(dist < bestDist){
+                    bestDist = dist;
+                    bestDir = d;
+                }
+            }
+            // 20% random cute wiggle (makes ghosts less perfect but still smart)
+            if(Math.random() < 0.2 && possibleDirs.length > 1){
+                let randomIndex = Math.floor(Math.random() * possibleDirs.length);
+                return possibleDirs[randomIndex];
+            }
+            return bestDir;
+        }
+        
+        // move all ghosts
+        function moveGhosts(){
+            if(!playing) return;
+            for(let ghost of ghosts){
+                let chosenDir = getBestDirection(ghost, {row: pacman.row, col: pacman.col});
+                // attempt move
+                let newRow = ghost.row, newCol = ghost.col;
+                if(chosenDir === 'UP') newRow--;
+                else if(chosenDir === 'DOWN') newRow++;
+                else if(chosenDir === 'LEFT') newCol--;
+                else if(chosenDir === 'RIGHT') newCol++;
+                if(isWalkable(newRow, newCol)){
+                    ghost.row = newRow;
+                    ghost.col = newCol;
+                    ghost.direction = chosenDir;
+                } else {
+                    // fallback: try previous direction
+                    let prevOk = tryMove(ghost, ghost.direction);
+                    if(!prevOk){
+                        // emergency random move
+                        const fallbackDirs = ['UP','DOWN','LEFT','RIGHT'];
+                        for(let fd of fallbackDirs){
+                            if(tryMove(ghost, fd)){
+                                ghost.direction = fd;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        // collision check (Pac-Man vs any ghost)
+        function checkCollision(){
+            if(!playing) return false;
+            for(let ghost of ghosts){
+                if(ghost.row === pacman.row && ghost.col === pacman.col){
+                    playing = false;
+                    document.getElementById('gameStatusText').innerText = "💔 GAME OVER 💔";
+                    return true;
+                }
+            }
+            return false;
+        }
+        
+        // win check after each pacman move (already checked pellets)
+        function checkWin(){
+            if(remainingPellets === 0 && playing){
+                playing = false;
+                document.getElementById('gameStatusText').innerText = "🎉 YOU WIN! 🎉";
+                return true;
+            }
+            return false;
+        }
+        
+        // --------------- RENDER EVERYTHING with pastel pinks & pistachio dark green --------------
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        function drawMaze(){
+            for(let row=0; row<ROWS; row++){
+                for(let col=0; col<COLS; col++){
+                    let x = col * CELL_SIZE;
+                    let y = row * CELL_SIZE;
+                    if(wallGrid[row][col] === 1){
+                        // dark pistachio green walls with slight texture
+                        ctx.fillStyle = '#4A6741';
+                        ctx.fillRect(x, y, CELL_SIZE-0.5, CELL_SIZE-0.5);
+                        ctx.fillStyle = '#5D7D52';
+                        ctx.fillRect(x+2, y+2, CELL_SIZE-4, CELL_SIZE-4);
+                        ctx.fillStyle = '#3A5433';
+                        ctx.fillRect(x+1, y+1, CELL_SIZE-2, CELL_SIZE-2);
+                    } else {
+                        // walkway: pastel pink cream
+                        ctx.fillStyle = '#FFE2EB';
+                        ctx.fillRect(x, y, CELL_SIZE, CELL_SIZE);
+                        // draw soft dots pattern
+                        ctx.fillStyle = '#FFB7C5';
+                        ctx.fillRect(x+2, y+2, CELL_SIZE-4, CELL_SIZE-4);
+                        // draw pellet if exists
+                        if(pellets[row][col]){
+                            ctx.beginPath();
+                            ctx.arc(x + CELL_SIZE/2, y + CELL_SIZE/2, 4, 0, Math.PI*2);
+                            ctx.fillStyle = '#E78E9E';
+                            ctx.shadowBlur = 0;
+                            ctx.fill();
+                            ctx.fillStyle = '#FFB3C6';
+                            ctx.beginPath();
+                            ctx.arc(x + CELL_SIZE/2-0.5, y + CELL_SIZE/2-0.5, 1.2, 0, Math.PI*2);
+                            ctx.fill();
+                        } else {
+                            // little sparkle for empty path
+                            ctx.fillStyle = '#FCCDD9';
+                            ctx.beginPath();
+                            ctx.arc(x + CELL_SIZE/2, y + CELL_SIZE/2, 1.5, 0, Math.PI*2);
+                            ctx.fill();
+                        }
+                    }
+                }
+            }
+        }
+        
+        // draw cute Pac-Man (with eye and blush)
+        function drawPacman(){
+            let x = pacman.col * CELL_SIZE;
+            let y = pacman.row * CELL_SIZE;
+            let centerX = x + CELL_SIZE/2;
+            let centerY = y + CELL_SIZE/2;
+            let radius = CELL_SIZE/2 - 2;
+            let angle = 0;
+            // angle depending on direction
+            switch(pacman.direction){
+                case 'RIGHT': angle = 0; break;
+                case 'DOWN': angle = Math.PI/2; break;
+                case 'LEFT': angle = Math.PI; break;
+                case 'UP': angle = 3*Math.PI/2; break;
+                default: angle = 0;
+            }
+            ctx.save();
+            ctx.shadowBlur = 0;
+            ctx.beginPath();
+            // mouth open sweet: from angle+0.3 to angle+2*PI-0.3
+            let startAngle = angle + 0.5;
+            let endAngle = angle + 2*Math.PI - 0.5;
+            ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+            ctx.lineTo(centerX, centerY);
+            ctx.fillStyle = '#FFB5C0';
+            ctx.fill();
+            ctx.fillStyle = '#FF8FAA';
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius-1, startAngle, endAngle);
+            ctx.lineTo(centerX, centerY);
+            ctx.fill();
+            // cute eye
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            let eyeXOffset = pacman.direction === 'RIGHT' ? 6 : (pacman.direction === 'LEFT' ? -6 : (pacman.direction === 'UP' ? 0 : 0));
+            let eyeYOffset = pacman.direction === 'UP' ? -6 : (pacman.direction === 'DOWN' ? 6 : 0);
+            if(pacman.direction === 'RIGHT') eyeXOffset = 7;
+            else if(pacman.direction === 'LEFT') eyeXOffset = -7;
+            else if(pacman.direction === 'UP') eyeYOffset = -7;
+            else if(pacman.direction === 'DOWN') eyeYOffset = 7;
+            else eyeXOffset = 5;
+            ctx.arc(centerX + (pacman.direction === 'RIGHT' ? 7 : (pacman.direction === 'LEFT' ? -7 : (pacman.direction === 'UP' ? 0 : 5))),
+                    centerY + (pacman.direction === 'UP' ? -7 : (pacman.direction === 'DOWN' ? 7 : (pacman.direction === 'LEFT'? 0 : 0))), 4, 0, 2*Math.PI);
+            ctx.fill();
+            ctx.fillStyle = '#4A2A2F';
+            ctx.beginPath();
+            ctx.arc(centerX + (pacman.direction === 'RIGHT' ? 8 : (pacman.direction === 'LEFT' ? -8 : (pacman.direction === 'UP' ? 0 : 6))),
+                    centerY + (pacman.direction === 'UP' ? -8 : (pacman.direction === 'DOWN' ? 8 : (pacman.direction === 'LEFT'? 0 : 0))), 2, 0, 2*Math.PI);
+            ctx.fill();
+            // blush
+            ctx.fillStyle = '#FFA5B9';
+            ctx.beginPath();
+            ctx.ellipse(centerX + (pacman.direction === 'RIGHT' ? -4 : 4), centerY + 5, 3, 2, 0, 0, 2*Math.PI);
+            ctx.fill();
+            ctx.restore();
+        }
+        
+        // draw cute ghost with pastel vibe & little bow or cheeks
+        function drawGhost(ghost){
+            let x = ghost.col * CELL_SIZE;
+            let y = ghost.row * CELL_SIZE;
+            let cx = x + CELL_SIZE/2;
+            let cy = y + CELL_SIZE/2 - 2;
+            let radius = CELL_SIZE/2 - 3;
+            ctx.save();
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = ghost.color;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, radius, radius*0.9, 0, 0, Math.PI*2);
+            ctx.fill();
+            // bottom wavy
+            ctx.fillStyle = ghost.color;
+            ctx.beginPath();
+            for(let i=-radius; i<=radius; i+=radius/2.5){
+                ctx.rect(cx + i-4, cy+radius-3, 6, 6);
+            }
+            ctx.fill();
+            ctx.fillStyle = '#FFECEF';
+            ctx.beginPath();
+            ctx.ellipse(cx-5, cy-3, 3, 4, 0, 0, 2*Math.PI);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(cx+5, cy-3, 3, 4, 0, 0, 2*Math.PI);
+            ctx.fill();
+            ctx.fillStyle = '#6E4C5C';
+            ctx.beginPath();
+            ctx.arc(cx-4, cy-3, 1.5, 0, 2*Math.PI);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(cx+4, cy-3, 1.5, 0, 2*Math.PI);
+            ctx.fill();
+            // blush
+            ctx.fillStyle = '#F599B0';
+            ctx.beginPath();
+            ctx.ellipse(cx-7, cy+2, 2, 1.5, 0, 0, 2*Math.PI);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(cx+7, cy+2, 2, 1.5, 0, 0, 2*Math.PI);
+            ctx.fill();
+            // little bow on head
+            ctx.fillStyle = '#D9A7B0';
+            ctx.beginPath();
+            ctx.moveTo(cx-6, cy-8);
+            ctx.quadraticCurveTo(cx, cy-12, cx+6, cy-8);
+            ctx.fill();
+            ctx.fillStyle = '#FFCAD4';
+            ctx.beginPath();
+            ctx.moveTo(cx-4, cy-8);
+            ctx.quadraticCurveTo(cx, cy-11, cx+4, cy-8);
+            ctx.fill();
+            ctx.restore();
+        }
+        
+        function drawGame(){
+            drawMaze();
+            for(let ghost of ghosts) drawGhost(ghost);
+            drawPacman();
+            // display cute extra effect if game over/win
+            if(!playing){
+                ctx.font = "bold 20px 'Segoe UI'";
+                ctx.shadowBlur = 6;
+                ctx.fillStyle = "#FFD9E6";
+                ctx.shadowColor = "#5F4B3A";
+                ctx.fillText(remainingPellets===0 ? "🌸 VICTORY! 🌸" : "💧 GAME OVER 💧", 230, 300);
+                ctx.shadowBlur = 0;
+            }
+        }
+        
+        // --------------- GAME LOOP (TICK) --------------------
+        let gameInterval = null;
+        
+        function gameTick(){
+            if(!playing) {
+                drawGame();
+                return;
+            }
+            movePacman();
+            moveGhosts();
+            checkCollision();
+            checkWin();
+            drawGame();
+        }
+        
+        function startLoop(){
+            if(gameInterval) clearInterval(gameInterval);
+            gameInterval = setInterval(() => {
+                gameTick();
+            }, 170); // sweet classic speed
+        }
+        
+        // --------------- RESET FUNCTION --------------------
+        function resetGame(){
+            // reset pellets
+            for(let i=0; i<ROWS; i++){
+                for(let j=0; j<COLS; j++){
+                    pellets[i][j] = (wallGrid[i][j] === 0);
+                }
+            }
+            remainingPellets = totalPellets;
+            score = 0;
+            playing = true;
+            document.getElementById('scoreValue').innerText = "0";
+            document.getElementById('gameStatusText').innerText = "✨ nom nom ✨";
+            // reset pacman
+            pacman = { row: 16, col: 10, direction: 'LEFT', nextDir: 'LEFT' };
+            // reset ghosts original positions
+            ghosts[0] = { row: 9, col: 9, direction: 'RIGHT', color: '#FFB3BA', name: 'pinky' };
+            ghosts[1] = { row: 9, col: 11, direction: 'LEFT', color: '#FFC8DD', name: 'blossom' };
+            ghosts[2] = { row: 11, col: 9, direction: 'DOWN', color: '#F7C6C2', name: 'cupcake' };
+            ghosts[3] = { row: 11, col: 11, direction: 'UP', color: '#FFD9E6', name: 'cherry' };
+            drawGame();
+            if(gameInterval){
+                clearInterval(gameInterval);
+                startLoop();
+            }
+        }
+        
+        // --------------- KEYBOARD CONTROL --------------------
+        function handleKey(e){
+            if(!playing) return;
+            const key = e.key;
+            if(key === 'ArrowUp') pacman.nextDir = 'UP';
+            else if(key === 'ArrowDown') pacman.nextDir = 'DOWN';
+            else if(key === 'ArrowLeft') pacman.nextDir = 'LEFT';
+            else if(key === 'ArrowRight') pacman.nextDir = 'RIGHT';
+            e.preventDefault();
+        }
+        
+        window.addEventListener('keydown', handleKey);
+        document.getElementById('restartButton').addEventListener('click', () => { resetGame(); });
+        
+        // touch / mobile support (basic)
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); });
+        
+        // init game
+        resetGame();
+        startLoop();
+        drawGame();
+    })();
+</script>
+</body>
+</html>
